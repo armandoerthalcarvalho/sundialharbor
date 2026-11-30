@@ -1,0 +1,6 @@
+{
+  "name": "Sundial Harbor",
+  "description": "A stylized 2D pixel-art coastal adventure with memorable islanders, branching dialogues, four playable mini-games, and local storage persistence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
