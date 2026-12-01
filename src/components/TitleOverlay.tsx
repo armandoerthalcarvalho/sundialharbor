@@ -1,6 +1,7 @@
 import React from 'react';
 import { SaveData } from '../game/types';
-import { countCollectedShards } from '../game/storage';
+import { countCollectedShards, countCompletedSideQuests } from '../game/storage';
+import { TOTAL_ISLANDS, TOTAL_SHARDS, TOTAL_SIDE_QUESTS } from '../game/worldData';
 
 interface TitleOverlayProps {
   hasSave: boolean;
@@ -16,6 +17,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   onStartNew,
 }) => {
   const shardsCount = countCollectedShards(savedPreview);
+  const questsCount = countCompletedSideQuests(savedPreview);
 
   return (
     <div className="fixed inset-0 z-20 flex flex-col justify-between p-6 md:p-10 pointer-events-none">
@@ -84,20 +86,20 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               fill="#d4a65a"
               style={{
                 fontFamily: "'Plus Jakarta Sans', sans-serif",
-                fontSize: '12px',
+                fontSize: '11px',
                 fontWeight: 600,
-                letterSpacing: '3px',
+                letterSpacing: '2.5px',
               }}
             >
-              12-ISLAND ARCHIPELAGO · 8 SUNSHARDS
+              16-ISLAND ARCHIPELAGO · 8 SUNSHARDS · 20 QUESTS
             </text>
           </svg>
 
           {hasSave && (
             <p className="text-xs text-[#c7d3e3] mb-4 font-mono-num">
-              Saved Campaign · {shardsCount}/8 Sunshards · {savedPreview.visitedIslands.length}/12
-              Isles · {savedPreview.shells} Shells · {savedPreview.playerHearts}/
-              {savedPreview.maxHearts} Hearts
+              Saved Campaign · {shardsCount}/{TOTAL_SHARDS} Shards · {questsCount}/
+              {TOTAL_SIDE_QUESTS} Quests · {savedPreview.visitedIslands.length}/{TOTAL_ISLANDS}{' '}
+              Isles · {savedPreview.shells} Shells
               {savedPreview.lighthouseLit ? ' · Lighthouse Lit' : ''}
             </p>
           )}

@@ -11,15 +11,20 @@ import {
   WeaponId,
 } from './types';
 import {
+  FAR_ISOLATED_ISLAND_IDS,
   HELICOPTER_CHARTER_COST,
   ISLAND_BY_ID,
   ISLANDS,
   LETTER_RECIPIENTS,
+  LORE_NPC_IDS,
+  NPCS,
   PLAYER_SPAWN_TILE,
   QUEST_ITEM_SPAWNS,
+  SIDE_QUEST_ORDER,
   SIDE_QUESTS,
   TILE_SIZE,
   TOTAL_SHARDS,
+  TOTAL_SIDE_QUESTS,
   UPGRADE_CATALOG,
   WEAPON_ORDER,
   WEAPONS,
@@ -27,12 +32,20 @@ import {
 import { canStandAt } from './physics';
 
 export const SAVE_STORAGE_KEY = 'sundial_harbor_save_v1';
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+}
+
+function createDefaultSideQuests(): Record<SideQuestId, SideQuestStatus> {
+  const map = {} as Record<SideQuestId, SideQuestStatus>;
+  for (const id of SIDE_QUEST_ORDER) {
+    map[id] = 'available';
+  }
+  return map;
 }
 
 export function createDefaultSave(now = Date.now()): SaveData {
@@ -93,20 +106,16 @@ export function createDefaultSave(now = Date.now()): SaveData {
     },
     equippedWeapon: null,
     enemiesDefeated: 0,
+    armoredDefeated: 0,
     defeatedEnemyIds: [],
-    sideQuests: {
-      harbor_letters: 'available',
-      lost_lenses: 'available',
-      sea_glass: 'available',
-      driftwood_song: 'available',
-      eclipse_bounty: 'available',
-      grandmaster_trial: 'available',
-      archipelago_chart: 'available',
-      corsair_hunt: 'available',
-    },
+    boatTripsCompleted: 0,
+    heliTripsCompleted: 0,
+    crossedLongBridge: false,
+    sideQuests: createDefaultSideQuests(),
     collectedQuestItemIds: [],
     deliveredLetterNpcIds: [],
     lighthouseLit: false,
+    campaignCompleted: false,
     playTimeSeconds: 0,
     muted: false,
     lastSavedAt: now,
@@ -118,39 +127,91 @@ export function countCollectedShards(save: SaveData): number {
 }
 
 export function countCompletedSideQuests(save: SaveData): number {
-  return Object.values(save.sideQuests).filter((s) => s === 'completed').length;
+  return SIDE_QUEST_ORDER.filter((id) => save.sideQuests[id] === 'completed').length;
+}
+
+export function areAllSideQuestsCompleted(save: SaveData): boolean {
+  return countCompletedSideQuests(save) >= TOTAL_SIDE_QUESTS;
+}
+
+export function isTrueEndingReady(save: SaveData): boolean {
+  return (
+    save.lighthouseLit &&
+    countCollectedShards(save) === TOTAL_SHARDS &&
+    areAllSideQuestsCompleted(save)
+  );
 }
 
 export function getUnlockedWeapons(save: SaveData): WeaponId[] {
   return WEAPON_ORDER.filter((id) => save.weapons[id]);
 }
 
+export function getTotalBestScore(save: SaveData): number {
+  return Object.values(save.miniGameBestScores).reduce((sum, v) => sum + v, 0);
+}
+
 export function getSideQuestProgress(save: SaveData, questId: SideQuestId): number {
+  const target = SIDE_QUESTS[questId].targetCount;
   switch (questId) {
     case 'harbor_letters':
-      return save.deliveredLetterNpcIds.length;
+      return Math.min(target, save.deliveredLetterNpcIds.length);
     case 'eclipse_bounty':
-      return Math.min(SIDE_QUESTS.eclipse_bounty.targetCount, save.enemiesDefeated);
-    case 'grandmaster_trial':
-      return Object.values(save.miniGameBestScores).filter((score) => score >= 400).length;
-    case 'archipelago_chart':
-      return save.visitedIslands.length;
+      return Math.min(target, save.enemiesDefeated);
+    case 'iron_armored_bane':
+      return Math.min(target, save.armoredDefeated);
     case 'corsair_hunt':
       return save.defeatedEnemyIds.includes('boss_dread_corsair') ? 1 : 0;
+    case 'grandmaster_trial':
+      return Math.min(
+        target,
+        Object.values(save.miniGameBestScores).filter((score) => score >= 400).length
+      );
+    case 'master_artisan':
+      return Math.min(
+        target,
+        Object.values(save.miniGameWins).filter((wins) => wins >= 1).length
+      );
+    case 'ace_record_breaker':
+      return Math.min(target, getTotalBestScore(save));
+    case 'archipelago_chart':
+      return Math.min(target, save.visitedIslands.length);
+    case 'far_reaches_scout':
+      return Math.min(
+        target,
+        FAR_ISOLATED_ISLAND_IDS.filter((id) => save.visitedIslands.includes(id)).length
+      );
+    case 'long_bridge_walk':
+      return save.crossedLongBridge ? 1 : 0;
+    case 'sea_voyager':
+      return Math.min(target, save.boatTripsCompleted);
+    case 'sky_ace':
+      return Math.min(target, save.heliTripsCompleted);
+    case 'armory_collector':
+      return Math.min(target, getUnlockedWeapons(save).length);
+    case 'sanctuary_outfitter':
+      return (save.upgrades.swift_sandals ? 1 : 0) + (save.upgrades.lantern_charm ? 1 : 0);
+    case 'shell_forager':
+      return Math.min(target, save.collectedShellIds.length);
+    case 'harbor_socialite':
+      return Math.min(target, save.metNpcs.length);
+    case 'folklore_listener':
+      return Math.min(
+        target,
+        LORE_NPC_IDS.filter((id) => save.metNpcs.includes(id)).length
+      );
     default:
-      return QUEST_ITEM_SPAWNS.filter(
-        (item) => item.questId === questId && save.collectedQuestItemIds.includes(item.id)
-      ).length;
+      return Math.min(
+        target,
+        QUEST_ITEM_SPAWNS.filter(
+          (item) => item.questId === questId && save.collectedQuestItemIds.includes(item.id)
+        ).length
+      );
   }
 }
 
 export function isSideQuestReadyToTurnIn(save: SaveData, questId: SideQuestId): boolean {
   if (save.sideQuests[questId] !== 'active') return false;
   return getSideQuestProgress(save, questId) >= SIDE_QUESTS[questId].targetCount;
-}
-
-export function getTotalBestScore(save: SaveData): number {
-  return Object.values(save.miniGameBestScores).reduce((sum, v) => sum + v, 0);
 }
 
 export function hasSavedProgress(storage: StorageLike | null = getBrowserStorage()): boolean {
@@ -242,18 +303,7 @@ function sanitizeSave(raw: unknown): SaveData {
     obj.sideQuests && typeof obj.sideQuests === 'object' ? obj.sideQuests : {}
   ) as Record<string, unknown>;
 
-  const validNpcIds = new Set<NpcId>([
-    'orin',
-    'barnaby',
-    'mira',
-    'taro',
-    'nyx',
-    'flora',
-    'kael',
-    'veyra',
-    'soren',
-    'vane',
-  ]);
+  const validNpcIds = new Set<NpcId>(NPCS.map((n) => n.id));
   const metNpcs = Array.isArray(obj.metNpcs)
     ? Array.from(new Set(obj.metNpcs.filter((id): id is NpcId => validNpcIds.has(id as NpcId))))
     : [];
@@ -297,18 +347,11 @@ function sanitizeSave(raw: unknown): SaveData {
     lantern_charm: Boolean(rawUpgrades.lantern_charm),
   };
 
-  const sideQuests: Record<SideQuestId, SideQuestStatus> = {
-    harbor_letters: sanitizeQuestStatus(rawQuests.harbor_letters),
-    lost_lenses: sanitizeQuestStatus(rawQuests.lost_lenses),
-    sea_glass: sanitizeQuestStatus(rawQuests.sea_glass),
-    driftwood_song: sanitizeQuestStatus(rawQuests.driftwood_song),
-    eclipse_bounty: sanitizeQuestStatus(rawQuests.eclipse_bounty),
-    grandmaster_trial: sanitizeQuestStatus(rawQuests.grandmaster_trial),
-    archipelago_chart: sanitizeQuestStatus(rawQuests.archipelago_chart),
-    corsair_hunt: sanitizeQuestStatus(rawQuests.corsair_hunt),
-  };
+  const sideQuests = createDefaultSideQuests();
+  for (const qId of SIDE_QUEST_ORDER) {
+    sideQuests[qId] = sanitizeQuestStatus(rawQuests[qId]);
+  }
 
-  // Every unlocked upgrade or completed relic/delivery quest guarantees its meaningful weapon!
   const weapons: Record<WeaponId, boolean> = {
     coral_harpoon: Boolean(rawWeapons.coral_harpoon),
     gale_boots: Boolean(rawWeapons.gale_boots) || upgrades.swift_sandals,
@@ -332,6 +375,8 @@ function sanitizeSave(raw: unknown): SaveData {
   );
 
   const allEight = Object.values(shards).filter(Boolean).length === TOTAL_SHARDS;
+  const lighthouseLit = Boolean(obj.lighthouseLit) && allEight;
+  const allQuestsDone = SIDE_QUEST_ORDER.every((id) => sideQuests[id] === 'completed');
 
   return {
     version: SAVE_VERSION,
@@ -370,11 +415,16 @@ function sanitizeSave(raw: unknown): SaveData {
     weapons,
     equippedWeapon,
     enemiesDefeated: Math.floor(sanitizeNumber(obj.enemiesDefeated, 0, 0)),
+    armoredDefeated: Math.floor(sanitizeNumber(obj.armoredDefeated, 0, 0)),
     defeatedEnemyIds,
+    boatTripsCompleted: Math.floor(sanitizeNumber(obj.boatTripsCompleted, 0, 0)),
+    heliTripsCompleted: Math.floor(sanitizeNumber(obj.heliTripsCompleted, 0, 0)),
+    crossedLongBridge: Boolean(obj.crossedLongBridge),
     sideQuests,
     collectedQuestItemIds,
     deliveredLetterNpcIds,
-    lighthouseLit: Boolean(obj.lighthouseLit) && allEight,
+    lighthouseLit,
+    campaignCompleted: Boolean(obj.campaignCompleted) && lighthouseLit && allQuestsDone,
     playTimeSeconds: sanitizeNumber(obj.playTimeSeconds, 0, 0),
     muted: Boolean(obj.muted),
     lastSavedAt: sanitizeNumber(obj.lastSavedAt, Date.now(), 0),
@@ -507,6 +557,14 @@ export function applyVisitIsland(save: SaveData, islandId: IslandId): SaveData {
   };
 }
 
+export function applyCrossLongBridge(save: SaveData): SaveData {
+  if (save.crossedLongBridge) return save;
+  return {
+    ...save,
+    crossedLongBridge: true,
+  };
+}
+
 export function getBoatFare(fromIsland: IslandId, toIsland: IslandId, shells: number): number {
   if (fromIsland === toIsland) return 0;
   // Emergency free rowboat back to Sundial Isle if completely broke on an outer island (anti-softlock!)
@@ -519,7 +577,6 @@ export function getBoatFare(fromIsland: IslandId, toIsland: IslandId, shells: nu
 
 export function canTravelByBoat(fromIsland: IslandId, toIsland: IslandId): boolean {
   if (fromIsland === toIsland) return false;
-  // Boats operate hub-and-spoke via Sundial Isle (central) or between Sundial Isle and any outer island
   return fromIsland === 'central' || toIsland === 'central';
 }
 
@@ -557,6 +614,7 @@ export function applyTransitTravel(
         shells: save.shells - cost,
         currentIsland: targetIslandId,
         visitedIslands: visited,
+        boatTripsCompleted: save.boatTripsCompleted + 1,
         playerX: (target.arrivalTile.x + 0.5) * TILE_SIZE,
         playerY: (target.arrivalTile.y + 0.5) * TILE_SIZE,
         playerFacing: 'down',
@@ -564,7 +622,6 @@ export function applyTransitTravel(
     };
   }
 
-  // Helicopter: very expensive (12 Shells), flexible — flies directly from ANY island to ANY island!
   const cost = HELICOPTER_CHARTER_COST;
   if (save.shells < cost) {
     return { next: save, traveled: false, cost, reason: `Helicopter charter costs ${cost} Tide Shells` };
@@ -580,6 +637,7 @@ export function applyTransitTravel(
       shells: save.shells - cost,
       currentIsland: targetIslandId,
       visitedIslands: visited,
+      heliTripsCompleted: save.heliTripsCompleted + 1,
       playerX: (target.helipadTile.x + 1) * TILE_SIZE,
       playerY: (target.helipadTile.y + 1) * TILE_SIZE,
       playerFacing: 'down',
@@ -641,7 +699,8 @@ export function applyTransitDeparture(
 export function applyTransitArrival(
   save: SaveData,
   targetIslandId: IslandId,
-  landPos: { x: number; y: number }
+  landPos: { x: number; y: number },
+  mode?: TransitMode
 ): SaveData {
   const visited = save.visitedIslands.includes(targetIslandId)
     ? save.visitedIslands
@@ -650,6 +709,10 @@ export function applyTransitArrival(
     ...save,
     currentIsland: targetIslandId,
     visitedIslands: visited,
+    boatTripsCompleted:
+      mode === 'boat' ? save.boatTripsCompleted + 1 : save.boatTripsCompleted,
+    heliTripsCompleted:
+      mode === 'helicopter' ? save.heliTripsCompleted + 1 : save.heliTripsCompleted,
     playerX: landPos.x,
     playerY: landPos.y,
     playerFacing: 'down',
@@ -753,7 +816,8 @@ export function applyCycleWeapon(save: SaveData): SaveData {
 export function applyEnemyDefeated(
   save: SaveData,
   enemyId: string,
-  shellReward: number
+  shellReward: number,
+  isArmored = false
 ): SaveData {
   const defeatedEnemyIds = save.defeatedEnemyIds.includes(enemyId)
     ? save.defeatedEnemyIds
@@ -762,6 +826,7 @@ export function applyEnemyDefeated(
     ...save,
     shells: save.shells + Math.max(0, Math.round(shellReward)),
     enemiesDefeated: save.enemiesDefeated + 1,
+    armoredDefeated: isArmored ? save.armoredDefeated + 1 : save.armoredDefeated,
     defeatedEnemyIds,
   };
 }
@@ -787,15 +852,40 @@ export function applyHealPlayer(save: SaveData): SaveData {
   };
 }
 
-export function applyRelightLighthouse(save: SaveData): { next: SaveData; relit: boolean } {
+// Relighting the lighthouse sets lighthouseLit = true, but does NOT finish the campaign
+// unless ALL 20 quests are ALSO completed!
+export function applyRelightLighthouse(
+  save: SaveData
+): { next: SaveData; relit: boolean; allQuestsComplete: boolean } {
   if (countCollectedShards(save) < TOTAL_SHARDS) {
-    return { next: save, relit: false };
+    return { next: save, relit: false, allQuestsComplete: false };
   }
+  const allQuestsComplete = areAllSideQuestsCompleted(save);
   return {
     relit: true,
+    allQuestsComplete,
     next: {
       ...save,
       lighthouseLit: true,
+    },
+  };
+}
+
+// True Ending: Only finishes the campaign when the player returns to Elder Orin
+// with ALL 8 Sunshards (Lighthouse lit) AND ALL 20 Quests completed!
+export function applyFinishCampaign(
+  save: SaveData
+): { next: SaveData; finished: boolean; remainingQuests: number } {
+  const remainingQuests = Math.max(0, TOTAL_SIDE_QUESTS - countCompletedSideQuests(save));
+  if (!save.lighthouseLit || countCollectedShards(save) < TOTAL_SHARDS || remainingQuests > 0) {
+    return { next: save, finished: false, remainingQuests };
+  }
+  return {
+    finished: true,
+    remainingQuests: 0,
+    next: {
+      ...save,
+      campaignCompleted: true,
     },
   };
 }

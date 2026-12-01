@@ -20,10 +20,12 @@ import {
   applyAcceptSideQuest,
   applyBuyWeapon,
   applyCompleteSideQuest,
+  applyCrossLongBridge,
   applyCycleWeapon,
   applyDeliverLetter,
   applyEnemyDefeated,
   applyEquipWeapon,
+  applyFinishCampaign,
   applyHealPlayer,
   applyMiniGameCompletion,
   applyNpcMet,
@@ -37,6 +39,7 @@ import {
   applyVisitIsland,
   clearSave,
   countCollectedShards,
+  countCompletedSideQuests,
   createDefaultSave,
   hasSavedProgress,
   loadSave,
@@ -54,6 +57,7 @@ import {
   SHARD_META,
   SIDE_QUESTS,
   TILE_SIZE,
+  TOTAL_SIDE_QUESTS,
   UPGRADE_CATALOG,
   WEAPONS,
 } from './game/worldData';
@@ -248,7 +252,7 @@ export default function App() {
 
   const handleTransitArrive = useCallback(
     (toIslandId: IslandId, tMode: TransitMode, landPos: Vec2) => {
-      const next = applyTransitArrival(saveRef.current, toIslandId, landPos);
+      const next = applyTransitArrival(saveRef.current, toIslandId, landPos, tMode);
       persistSave(next);
       setSave(next);
       saveRef.current = next;
@@ -294,8 +298,14 @@ export default function App() {
   );
 
   const handleEnemyDefeated = useCallback(
-    (enemyId: string, enemyName: string, shellReward: number, isBoss: boolean) => {
-      updateAndPersist((prev) => applyEnemyDefeated(prev, enemyId, shellReward));
+    (
+      enemyId: string,
+      enemyName: string,
+      shellReward: number,
+      isBoss: boolean,
+      isArmored: boolean
+    ) => {
+      updateAndPersist((prev) => applyEnemyDefeated(prev, enemyId, shellReward, isArmored));
       showToast(
         isBoss
           ? `BOSS SLAIN: ${enemyName}! +${shellReward} Tide Shells!`
@@ -385,10 +395,16 @@ export default function App() {
           callbacksRef.current.showToast(`Discovered ${ISLAND_BY_ID[islandId].name}!`);
         }
       },
+      onCrossLongBridge: () => {
+        if (!saveRef.current.crossedLongBridge) {
+          callbacksRef.current.updateAndPersist((prev) => applyCrossLongBridge(prev));
+          callbacksRef.current.showToast('Reached the midpoint of the 65-Tile Great Southern Causeway!');
+        }
+      },
       onInteract: (target) => callbacksRef.current.handleInteract(target),
       onPlayerHit: (dmg, enemyName) => callbacksRef.current.handlePlayerHit(dmg, enemyName),
-      onEnemyDefeated: (id, name, shells, isBoss) =>
-        callbacksRef.current.handleEnemyDefeated(id, name, shells, isBoss),
+      onEnemyDefeated: (id, name, shells, isBoss, isArmored) =>
+        callbacksRef.current.handleEnemyDefeated(id, name, shells, isBoss, isArmored),
       onUnarmedAttempt: () =>
         callbacksRef.current.showToast(
           'Unarmed! Forge the Coral Harpoon (4 Shells) at Elder Orin or finish weapon quests.'
@@ -540,9 +556,44 @@ export default function App() {
         const res = applyRelightLighthouse(saveRef.current);
         if (res.relit) {
           soundEngine.playLighthouseRelight();
-          persistSave(res.next);
-          setSave(res.next);
-          saveRef.current = res.next;
+          engineRef.current?.triggerCelebrationBurst(
+            LIGHTHOUSE_PEDESTAL.x * TILE_SIZE,
+            LIGHTHOUSE_PEDESTAL.y * TILE_SIZE,
+            '#fff3c4'
+          );
+          if (res.allQuestsComplete) {
+            const fin = applyFinishCampaign(res.next);
+            persistSave(fin.next);
+            setSave(fin.next);
+            saveRef.current = fin.next;
+            setHasSaveFlag(true);
+            setActiveDialogue(null);
+            setSubState('explore');
+            setMode('gameover');
+          } else {
+            // Lighthouse relit, but quests remain! Keep playing and let Elder Orin congratulate & guide!
+            persistSave(res.next);
+            setSave(res.next);
+            saveRef.current = res.next;
+            setHasSaveFlag(true);
+            const remaining = TOTAL_SIDE_QUESTS - countCompletedSideQuests(res.next);
+            showToast(
+              `Great Lighthouse Relit! ${remaining} of ${TOTAL_SIDE_QUESTS} quests remain to finish the journey.`
+            );
+            setActiveDialogue(buildDialogueForNpc('orin', res.next, 'lighthouse_lit_more_quests'));
+            setSubState('dialogue');
+          }
+        }
+        return;
+      }
+
+      if (choice.action.type === 'finish_campaign') {
+        const fin = applyFinishCampaign(saveRef.current);
+        if (fin.finished) {
+          soundEngine.playLighthouseRelight();
+          persistSave(fin.next);
+          setSave(fin.next);
+          saveRef.current = fin.next;
           setHasSaveFlag(true);
           engineRef.current?.triggerCelebrationBurst(
             LIGHTHOUSE_PEDESTAL.x * TILE_SIZE,
@@ -552,6 +603,11 @@ export default function App() {
           setActiveDialogue(null);
           setSubState('explore');
           setMode('gameover');
+        } else {
+          setActiveDialogue(
+            buildDialogueForNpc('orin', saveRef.current, 'lighthouse_lit_more_quests')
+          );
+          setSubState('dialogue');
         }
       }
     },

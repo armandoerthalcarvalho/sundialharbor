@@ -16,7 +16,11 @@ export type IslandId =
   | 'stormwatch'
   | 'coral'
   | 'driftwood_shoal'
-  | 'solstice_spire';
+  | 'solstice_spire'
+  | 'mirage_keys'
+  | 'abyssal_arch'
+  | 'cinder_atoll'
+  | 'eclipse_citadel';
 
 export type ShardId =
   | 'tide'
@@ -48,7 +52,13 @@ export type NpcId =
   | 'kael'
   | 'veyra'
   | 'soren'
-  | 'vane';
+  | 'vane'
+  | 'pippin'
+  | 'marta'
+  | 'gulliver'
+  | 'cora'
+  | 'bram'
+  | 'zelda';
 
 export type UpgradeId = 'swift_sandals' | 'lantern_charm';
 
@@ -69,7 +79,19 @@ export type SideQuestId =
   | 'eclipse_bounty'
   | 'grandmaster_trial'
   | 'archipelago_chart'
-  | 'corsair_hunt';
+  | 'corsair_hunt'
+  | 'long_bridge_walk'
+  | 'armory_collector'
+  | 'shell_forager'
+  | 'harbor_socialite'
+  | 'folklore_listener'
+  | 'sea_voyager'
+  | 'sky_ace'
+  | 'master_artisan'
+  | 'ace_record_breaker'
+  | 'iron_armored_bane'
+  | 'far_reaches_scout'
+  | 'sanctuary_outfitter';
 
 export type SideQuestStatus = 'available' | 'active' | 'completed';
 
@@ -109,6 +131,7 @@ export interface IslandDefinition {
   subtitle: string;
   isCentral: boolean;
   isFarIsolated?: boolean;
+  linkedBridgeNote?: string;
   bounds: { x1: number; y1: number; x2: number; y2: number };
   dockTile: { x: number; y: number };
   waterBerthTile: { x: number; y: number };
@@ -177,6 +200,7 @@ export interface NpcDefinition {
   facing: Direction;
   shardId?: ShardId;
   miniGameId?: MiniGameId;
+  isLoreOnly?: boolean;
   accentColor: string;
   voicePitch: number;
   landmark: string;
@@ -202,7 +226,25 @@ export interface QuestItemSpawn {
 export interface SideQuestDefinition {
   id: SideQuestId;
   title: string;
-  category: 'Delivery' | 'Relic Hunt' | 'Combat' | 'Mastery' | 'Voyage' | 'Boss Hunt';
+  category:
+    | 'Delivery'
+    | 'Relic Hunt'
+    | 'Combat'
+    | 'Heavy Combat'
+    | 'Mastery'
+    | 'Craftsmanship'
+    | 'High Score'
+    | 'Voyage'
+    | 'Expedition'
+    | 'Pilgrimage'
+    | 'Sailing'
+    | 'Aviation'
+    | 'Armory'
+    | 'Outfitting'
+    | 'Beachcombing'
+    | 'Community'
+    | 'Folklore'
+    | 'Boss Hunt';
   giverId: NpcId;
   summary: string;
   targetCount: number;
@@ -256,11 +298,16 @@ export interface SaveData {
   weapons: Record<WeaponId, boolean>;
   equippedWeapon: WeaponId | null;
   enemiesDefeated: number;
+  armoredDefeated: number;
   defeatedEnemyIds: string[];
+  boatTripsCompleted: number;
+  heliTripsCompleted: number;
+  crossedLongBridge: boolean;
   sideQuests: Record<SideQuestId, SideQuestStatus>;
   collectedQuestItemIds: string[];
   deliveredLetterNpcIds: NpcId[];
   lighthouseLit: boolean;
+  campaignCompleted: boolean;
   playTimeSeconds: number;
   muted: boolean;
   lastSavedAt: number;
@@ -278,6 +325,7 @@ export interface DialogueChoice {
     | { type: 'complete_quest'; questId: SideQuestId }
     | { type: 'deliver_letter'; npcId: NpcId }
     | { type: 'relight_lighthouse' }
+    | { type: 'finish_campaign' }
     | { type: 'close' };
   requiresShells?: number;
   disabledReason?: string;

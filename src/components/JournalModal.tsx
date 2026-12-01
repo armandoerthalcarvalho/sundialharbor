@@ -31,11 +31,14 @@ interface JournalModalProps {
 }
 
 type JournalTab = 'shards' | 'quests' | 'armory' | 'islands';
+type QuestFilter = 'all' | 'active' | 'available' | 'completed';
 
 export const JournalModal: React.FC<JournalModalProps> = ({ save, onEquipWeapon, onClose }) => {
   const [tab, setTab] = useState<JournalTab>('shards');
+  const [questFilter, setQuestFilter] = useState<QuestFilter>('all');
   const shardCount = countCollectedShards(save);
   const completedQuests = countCompletedSideQuests(save);
+  const remainingQuests = Math.max(0, TOTAL_SIDE_QUESTS - completedQuests);
   const unlockedWeapons = getUnlockedWeapons(save);
 
   useEffect(() => {
@@ -64,11 +67,15 @@ export const JournalModal: React.FC<JournalModalProps> = ({ save, onEquipWeapon,
               Archipelago Keeper’s Log
             </h2>
             <p className="text-xs md:text-sm text-[#c4d1e3] mt-1">
-              {save.lighthouseLit
-                ? 'The Great Tide Lantern shines across all 12 islands of Sundial Archipelago!'
+              {save.campaignCompleted
+                ? `True Ending achieved! All ${TOTAL_SHARDS} Sunshards & all ${TOTAL_SIDE_QUESTS} quests completed across ${TOTAL_ISLANDS} islands!`
+                : save.lighthouseLit && remainingQuests === 0
+                ? `Lighthouse lit & all ${TOTAL_SIDE_QUESTS} quests complete! Return to Elder Orin on Sundial Isle to finish the campaign!`
+                : save.lighthouseLit
+                ? `Great Lighthouse lit across all ${TOTAL_ISLANDS} islands! Solve the remaining ${remainingQuests} of ${TOTAL_SIDE_QUESTS} quests and return to Elder Orin to finish.`
                 : shardCount === TOTAL_SHARDS
-                ? `All ${TOTAL_SHARDS} Sunshards recovered! Return to Sundial Isle Pedestal.`
-                : `Recover all ${TOTAL_SHARDS} Sunshards (${shardCount}/${TOTAL_SHARDS}) across ${TOTAL_ISLANDS} islands. Avoid or slay Eclipse foes—permadeath is active.`}
+                ? `All ${TOTAL_SHARDS} Sunshards recovered! Return to Sundial Isle Pedestal (and complete all ${TOTAL_SIDE_QUESTS} quests for the True Ending).`
+                : `Recover all ${TOTAL_SHARDS} Sunshards (${shardCount}/${TOTAL_SHARDS}) & solve all ${TOTAL_SIDE_QUESTS} quests (${completedQuests}/${TOTAL_SIDE_QUESTS}) across ${TOTAL_ISLANDS} islands.`}
             </p>
           </div>
           <button
@@ -191,7 +198,41 @@ export const JournalModal: React.FC<JournalModalProps> = ({ save, onEquipWeapon,
 
           {tab === 'quests' && (
             <div className="space-y-3">
-              {SIDE_QUEST_ORDER.map((questId) => {
+              {/* Filter bar for 20 quests */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1e2d45]">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['all', `All (${TOTAL_SIDE_QUESTS})`],
+                      ['active', 'Active / Ready'],
+                      ['available', 'Available'],
+                      ['completed', `Completed (${completedQuests})`],
+                    ] as [QuestFilter, string][]
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setQuestFilter(key)}
+                      className={`px-2.5 py-1 text-[11px] font-pixel border cursor-pointer ${
+                        questFilter === key
+                          ? 'bg-[#2a4163] text-[#fde08d] border-[#d4a65a] font-bold'
+                          : 'bg-[#0f1929] text-[#9cb0c9] border-[#293c57] hover:bg-[#182840]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11px] text-[#9cb0c9] font-mono-num">
+                  True Ending: {completedQuests}/{TOTAL_SIDE_QUESTS} Quests
+                </span>
+              </div>
+
+              {SIDE_QUEST_ORDER.filter((questId) => {
+                const st = save.sideQuests[questId];
+                if (questFilter === 'all') return true;
+                return st === questFilter;
+              }).map((questId) => {
                 const quest = SIDE_QUESTS[questId];
                 const status = save.sideQuests[questId];
                 const giver = NPCS.find((n) => n.id === quest.giverId);
@@ -389,6 +430,8 @@ export const JournalModal: React.FC<JournalModalProps> = ({ save, onEquipWeapon,
                       <span>
                         {isl.isCentral
                           ? 'Central Hub'
+                          : isl.linkedBridgeNote
+                          ? `${isl.linkedBridgeNote} · Ferry: ${isl.boatCost}`
                           : isl.isFarIsolated
                           ? `Far Isolated Reach · Ferry: ${isl.boatCost} · Heli: 12`
                           : isl.hasBridge

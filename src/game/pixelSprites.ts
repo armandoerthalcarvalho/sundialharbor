@@ -248,6 +248,115 @@ const CHARACTER_PALETTES: Record<'pip' | NpcId, CharacterPalette> = {
     eye: '#0e1624',
     backdrop: '#2e151d',
   },
+  // 6 Pure-Lore Townsfolk & Wayfarers
+  pippin: {
+    outline: '#0b1220',
+    skin: '#e8bd98',
+    skinLight: '#fad7b8',
+    skinShade: '#bf926d',
+    hair: '#e0e6eb',
+    hairHi: '#ffffff',
+    hat: '#4d6b53',
+    hatHi: '#6b9173',
+    hatTrim: '#d9a441',
+    coat: '#4f5d75',
+    coatHi: '#6d7f9e',
+    coatShade: '#313b4d',
+    accent: '#9be7e5',
+    boots: '#2e221b',
+    eye: '#0e1624',
+    backdrop: '#1b2b38',
+  },
+  marta: {
+    outline: '#0b1220',
+    skin: '#f2ccb0',
+    skinLight: '#ffe4cf',
+    skinShade: '#cca081',
+    hair: '#b8a9b8',
+    hairHi: '#ded3de',
+    hat: '#a34866',
+    hatHi: '#cc6285',
+    hatTrim: '#f7d97e',
+    coat: '#823b56',
+    coatHi: '#ab5475',
+    coatShade: '#542336',
+    accent: '#ffd6a5',
+    boots: '#38252b',
+    eye: '#0e1624',
+    backdrop: '#301b29',
+  },
+  gulliver: {
+    outline: '#0b1220',
+    skin: '#f0c9a3',
+    skinLight: '#ffe2c4',
+    skinShade: '#c79c73',
+    hair: '#785032',
+    hairHi: '#a3714b',
+    hat: '#3a7d8c',
+    hatHi: '#56a3b5',
+    hatTrim: '#f5f0e1',
+    coat: '#2e6171',
+    coatHi: '#468496',
+    coatShade: '#1c3e4a',
+    accent: '#fde08d',
+    boots: '#29221d',
+    eye: '#0e1624',
+    backdrop: '#14303b',
+  },
+  cora: {
+    outline: '#0b1220',
+    skin: '#deab87',
+    skinLight: '#f5c7a6',
+    skinShade: '#b5805e',
+    hair: '#2a2233',
+    hairHi: '#4b3f59',
+    hat: '#d9783b',
+    hatHi: '#f59c5d',
+    hatTrim: '#fff0b3',
+    coat: '#b85a32',
+    coatHi: '#db774b',
+    coatShade: '#7d391c',
+    accent: '#7be3b5',
+    boots: '#2e211b',
+    eye: '#0e1624',
+    backdrop: '#302019',
+  },
+  bram: {
+    outline: '#0b1220',
+    skin: '#edd0b9',
+    skinLight: '#ffe7d4',
+    skinShade: '#c4a289',
+    hair: '#5e4359',
+    hairHi: '#85627e',
+    hat: '#3b4a7d',
+    hatHi: '#5569ad',
+    hatTrim: '#f7cf6a',
+    coat: '#2f3d69',
+    coatHi: '#485b94',
+    coatShade: '#1c2645',
+    accent: '#c7b8ff',
+    boots: '#1f1d29',
+    eye: '#0e1624',
+    backdrop: '#19203b',
+  },
+  zelda: {
+    outline: '#0b1220',
+    skin: '#cfa180',
+    skinLight: '#e6ba9a',
+    skinShade: '#a6795a',
+    hair: '#7d8c74',
+    hairHi: '#a8b89e',
+    hat: '#4d663a',
+    hatHi: '#6b8c52',
+    hatTrim: '#d9c27e',
+    coat: '#425937',
+    coatHi: '#5f7d50',
+    coatShade: '#283820',
+    accent: '#a6f2c0',
+    boots: '#29241a',
+    eye: '#0e1624',
+    backdrop: '#1c2b1c',
+  },
 };
 
 function makeSpritePalette(p: CharacterPalette): Record<string, string> {
@@ -433,12 +542,17 @@ export function renderPortraitToCanvas(canvas: HTMLCanvasElement, speakerId: Npc
 
   // Draw crisp 32x32 bust portrait programmatically with pixel accuracy
   const hasBeard =
-    speakerId === 'orin' || speakerId === 'barnaby' || speakerId === 'kael' || speakerId === 'vane';
-  const hasGoggles = speakerId === 'mira';
+    speakerId === 'orin' ||
+    speakerId === 'barnaby' ||
+    speakerId === 'kael' ||
+    speakerId === 'vane' ||
+    speakerId === 'pippin' ||
+    speakerId === 'zelda';
+  const hasGoggles = speakerId === 'mira' || speakerId === 'gulliver';
   const tallHat = speakerId === 'taro';
   const hooded = speakerId === 'nyx';
-  const floral = speakerId === 'flora';
-  const feathered = speakerId === 'soren';
+  const floral = speakerId === 'flora' || speakerId === 'marta';
+  const feathered = speakerId === 'soren' || speakerId === 'bram';
 
   // Coat & shoulders
   ctx.fillStyle = p.outline;
@@ -972,7 +1086,7 @@ export function buildSpriteAtlas(): SpriteAtlas {
     }),
   };
 
-  // All 11 Characters (Pip + 10 Islanders) at 24x24
+  // All 17 Characters (Pip + 10 Islanders + 6 Pure-Lore Townsfolk) at 24x24
   const charIds: ('pip' | NpcId)[] = [
     'pip',
     'orin',
@@ -985,14 +1099,26 @@ export function buildSpriteAtlas(): SpriteAtlas {
     'veyra',
     'soren',
     'vane',
+    'pippin',
+    'marta',
+    'gulliver',
+    'cora',
+    'bram',
+    'zelda',
   ];
   const dirs: Direction[] = ['down', 'up', 'left', 'right'];
   const characters = {} as SpriteAtlas['characters'];
 
   for (const id of charIds) {
     const pal = makeSpritePalette(CHARACTER_PALETTES[id]);
-    const hasBeard = id === 'orin' || id === 'barnaby' || id === 'kael' || id === 'vane';
-    const hasGoggles = id === 'mira';
+    const hasBeard =
+      id === 'orin' ||
+      id === 'barnaby' ||
+      id === 'kael' ||
+      id === 'vane' ||
+      id === 'pippin' ||
+      id === 'zelda';
+    const hasGoggles = id === 'mira' || id === 'gulliver';
     characters[id] = { down: [], up: [], left: [], right: [] };
     for (const d of dirs) {
       for (const step of [0, 1, 2] as const) {

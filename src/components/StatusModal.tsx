@@ -208,14 +208,15 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
     >
       <div className="pixel-panel w-full max-w-lg p-6 md:p-7 text-center">
         <div className="font-pixel text-xs text-[#f5b041] tracking-widest mb-1">
-          DAWN RETURNS ACROSS ALL {TOTAL_ISLANDS} ISLANDS
+          GRAND KEEPER OF ALL {TOTAL_ISLANDS} ISLANDS
         </div>
         <h2 className="font-pixel text-xl md:text-2xl font-bold text-[#fff3c4]">
-          GREAT LIGHTHOUSE RELIT!
+          SUNDIAL HARBOR RESTORED!
         </h2>
         <p className="text-sm text-[#dce5f2] mt-2 leading-relaxed">
-          All eight Sunshards now blaze within the Great Tide Lantern. You survived the eclipse
-          archipelago and brought dawn back to Sundial Harbor.
+          All {TOTAL_SHARDS} Sunshards blaze inside the Great Tide Lantern AND every single one of
+          the {TOTAL_SIDE_QUESTS} archipelago quests is complete. Elder Orin crowns you Legend of the
+          Dawn!
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-6">

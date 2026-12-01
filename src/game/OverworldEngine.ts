@@ -12,6 +12,7 @@ import {
 import {
   getIslandAtTile,
   LIGHTHOUSE_PEDESTAL,
+  LONG_BRIDGE_MIDPOINT,
   MAP_HEIGHT,
   MAP_WIDTH,
   NPCS,
@@ -95,9 +96,16 @@ export interface EngineCallbacks {
   onShellPickup: (shellId: string) => void;
   onQuestItemPickup: (itemId: string, label: string) => void;
   onIslandVisit: (islandId: IslandId) => void;
+  onCrossLongBridge: () => void;
   onInteract: (target: NearbyTarget) => void;
   onPlayerHit: (damage: number, enemyName: string) => void;
-  onEnemyDefeated: (enemyId: string, enemyName: string, shellReward: number, isBoss: boolean) => void;
+  onEnemyDefeated: (
+    enemyId: string,
+    enemyName: string,
+    shellReward: number,
+    isBoss: boolean,
+    isArmored: boolean
+  ) => void;
   onUnarmedAttempt: () => void;
   onCycleWeapon: () => void;
   onOpenHeliCharter: () => void;
@@ -175,7 +183,7 @@ export class OverworldEngine {
   private seagulls: Seagull[] = [];
   private clouds: CloudShadow[] = [];
   private motes: FireflyMote[] = [];
-  private readonly minimapScale = 0.85;
+  private readonly minimapScale = 0.68;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -529,7 +537,8 @@ export class OverworldEngine {
         enemy.id,
         enemy.spawn.name,
         enemy.spawn.shellReward,
-        Boolean(enemy.spawn.isBoss)
+        Boolean(enemy.spawn.isBoss),
+        Boolean(enemy.spawn.armored)
       );
     }
   }
@@ -783,8 +792,8 @@ export class OverworldEngine {
 
     // Scenic camera pan across Central Sundial Isle on Title screen
     if (this.mode === 'title') {
-      const targetX = 58.5 * TILE_SIZE + Math.sin(this.worldTime * 0.25) * 145;
-      const targetY = 42 * TILE_SIZE + Math.cos(this.worldTime * 0.2) * 90;
+      const targetX = 76.5 * TILE_SIZE + Math.sin(this.worldTime * 0.25) * 145;
+      const targetY = 52 * TILE_SIZE + Math.cos(this.worldTime * 0.2) * 90;
       this.camX += (targetX - this.camX) * Math.min(1, dt * 2);
       this.camY += (targetY - this.camY) * Math.min(1, dt * 2);
       return;
@@ -929,6 +938,16 @@ export class OverworldEngine {
         if (islandNow && islandNow !== this.lastReportedIsland) {
           this.lastReportedIsland = islandNow;
           this.callbacks.onIslandVisit(islandNow);
+        }
+        // Detect pilgrimage onto the midpoint of the 65-tile Great Southern Causeway
+        if (
+          !this.saveSnapshot.crossedLongBridge &&
+          tx >= LONG_BRIDGE_MIDPOINT.x1 &&
+          tx <= LONG_BRIDGE_MIDPOINT.x2 &&
+          ty >= LONG_BRIDGE_MIDPOINT.y1 &&
+          ty <= LONG_BRIDGE_MIDPOINT.y2
+        ) {
+          this.callbacks.onCrossLongBridge();
         }
       } else {
         this.walkDist = 0;

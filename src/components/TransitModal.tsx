@@ -66,9 +66,11 @@ export const TransitModal: React.FC<TransitModalProps> = ({
 
   const sections: { title: string; subtitle: string; list: IslandDefinition[] }[] = [
     {
-      title: 'Far Isolated Deep-Sea Reaches',
-      subtitle: 'Distant uncharted atolls & spires · Long sea voyage or rapid Sky-Chopper flight',
-      list: ISLANDS.filter((i) => i.isFarIsolated),
+      title: 'Sundial Hub & Bridged Isles',
+      subtitle: 'Sundial Isle Sanctuary (Always First) & footbridge-linked neighbor isles',
+      list: ISLANDS.filter((i) => i.isCentral || i.hasBridge).sort((a, b) =>
+        a.isCentral ? -1 : b.isCentral ? 1 : 0
+      ),
     },
     {
       title: 'Outer Archipelago',
@@ -76,9 +78,9 @@ export const TransitModal: React.FC<TransitModalProps> = ({
       list: ISLANDS.filter((i) => !i.isCentral && !i.hasBridge && !i.isFarIsolated),
     },
     {
-      title: 'Sundial Hub & Bridged Isles',
-      subtitle: 'Central sanctuary & footbridge-linked neighbor isles',
-      list: ISLANDS.filter((i) => i.isCentral || i.hasBridge),
+      title: 'Far Isolated Deep-Sea Reaches',
+      subtitle: 'Distant uncharted atolls & spires · Long sea voyage or rapid Sky-Chopper flight',
+      list: ISLANDS.filter((i) => i.isFarIsolated),
     },
   ];
 
@@ -147,7 +149,7 @@ export const TransitModal: React.FC<TransitModalProps> = ({
           <span className="text-[11px] text-[#9cb0c9]">
             {mode === 'boat'
               ? 'Navigates open sea lanes in real time via Sundial Hub.'
-              : 'Flies direct straight-line over land & sea to any of the 12 helipads.'}
+              : `Flies direct straight-line over land & sea to any of the ${TOTAL_ISLANDS} helipads.`}
           </span>
         </div>
 
@@ -233,6 +235,8 @@ export const TransitModal: React.FC<TransitModalProps> = ({
                           <span className="text-[#c4d1e3]">
                             {isl.isCentral
                               ? 'Central Sanctuary'
+                              : isl.linkedBridgeNote
+                              ? isl.linkedBridgeNote
                               : isl.isFarIsolated
                               ? 'Far Isolated Reach'
                               : isl.hasBridge
